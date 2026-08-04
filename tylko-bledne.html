@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Tylko błędne pytania</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.option {
+  display: block;
+  padding: 10px;
+  margin: 6px 0;
+  border-radius: 6px;
+  border: 1px solid #444;
+  cursor: pointer;
+}
+.option.correct {
+  background: #1e7e34;
+  color: #fff;
+}
+.option.wrong {
+  background: #b02a37;
+  color: #fff;
+}
+.option input {
+  display: none;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h2 id="counter"></h2>
+  <div id="quiz"></div>
+
+  <button class="btn" id="nextBtn" disabled>Dalej</button>
+  <a href="index.html" class="btn">Strona główna</a>
+</div>
+
+<script>
+/* =========================
+   POBRANIE BŁĘDNYCH PYTAŃ
+========================= */
+
+const examData = JSON.parse(localStorage.getItem("exam_results"));
+
+if (!examData || !Array.isArray(examData.results)) {
+  alert("Brak danych z egzaminu.");
+  throw new Error("No exam results");
+}
+
+const wrongQuestions = examData.results.filter(r =>
+  r.selected === null || r.selected !== r.correct
+);
+
+if (wrongQuestions.length === 0) {
+  document.getElementById("quiz").innerHTML =
+    "<p>🎉 Nie masz błędnych pytań. Gratulacje!</p>";
+  throw new Error("No wrong questions");
+}
+
+/* =========================
+   POMOCNICZE
+========================= */
+
+function shuffle(array) {
+  const arr = array.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/* =========================
+   LOGIKA TESTU
+========================= */
+
+let index = 0;
+let score = 0;
+
+const quiz = document.getElementById("quiz");
+const counter = document.getElementById("counter");
+const nextBtn = document.getElementById("nextBtn");
+
+function renderQuestion() {
+  const q = wrongQuestions[index];
+  counter.textContent =
+    `Błędne pytanie ${index + 1} / ${wrongQuestions.length}`;
+
+  const answers = shuffle(
+    q.answers.map((text, i) => ({
+      text,
+      index: i
+    }))
+  );
+
+  quiz.innerHTML = `
+    <h3>${q.question}</h3>
+    ${answers.map(a => `
+      <div class="option" data-index="${a.index}">
+        ${a.text}
+      </div>
+    `).join("")}
+  `;
+
+  nextBtn.disabled = true;
+
+  document.querySelectorAll(".option").forEach(opt => {
+    opt.addEventListener("click", () => handleAnswer(opt, q.correct));
+  });
+}
+
+function handleAnswer(selected, correctIndex) {
+  const options = document.querySelectorAll(".option");
+
+  options.forEach(opt => {
+    opt.style.pointerEvents = "none";
+    const idx = parseInt(opt.dataset.index, 10);
+    if (idx === correctIndex) {
+      opt.classList.add("correct");
+    }
+  });
+
+  const selectedIndex = parseInt(selected.dataset.index, 10);
+  if (selectedIndex !== correctIndex) {
+    selected.classList.add("wrong");
+  } else {
+    score++;
+  }
+
+  nextBtn.disabled = false;
+}
+
+nextBtn.addEventListener("click", () => {
+  index++;
+  if (index >= wrongQuestions.length) {
+    quiz.innerHTML = `
+      <h3>Koniec trybu „tylko błędne”</h3>
+      <p>Poprawne odpowiedzi: ${score} / ${wrongQuestions.length}</p>
+    `;
+    nextBtn.style.display = "none";
+  } else {
+    renderQuestion();
+  }
+});
+
+/* =========================
+   START
+========================= */
+
+renderQuestion();
+</script>
+
+</body>
+</html>

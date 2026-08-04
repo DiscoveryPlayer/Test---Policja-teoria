@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Wyniki testu</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+  <h1>Wyniki testu</h1>
+
+  <div id="summary" class="result"></div>
+
+  <div id="details"></div>
+
+  <a href="test.html" class="btn">Rozwiąż ponownie</a>
+  <a href="index.html" class="btn">Strona główna</a>
+</div>
+
+<script>
+const data = JSON.parse(localStorage.getItem("exam_results"));
+
+if(!data){
+  document.getElementById("summary").innerHTML = "Brak wyników do wyświetlenia.";
+}else{
+  document.getElementById("summary").innerHTML =
+    `Twój wynik: <strong>${data.score} / ${data.total}</strong>`;
+
+  const details = document.getElementById("details");
+
+  data.results.forEach((r,i)=>{
+    const div = document.createElement("div");
+    div.className = "question";
+
+    const userAnswer = r.selected !== null ? r.answers[r.selected] : "Brak odpowiedzi";
+    const correctAnswer = r.answers[r.correct];
+
+    const ok = r.selected === r.correct;
+
+    div.innerHTML = `
+      <h3>${i+1}. ${r.question}</h3>
+
+      <p>Twoja odpowiedź:
+        <strong style="color:${ok?'lightgreen':'#ff6666'}">
+          ${userAnswer}
+        </strong>
+      </p>
+
+      ${!ok ? `<p>Poprawna odpowiedź:
+        <strong style="color:lightgreen">${correctAnswer}</strong></p>` : ""}
+    `;
+
+    details.appendChild(div);
+  });
+}
+</script>
+
+</body>
+</html>

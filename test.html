@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Test – tryb nauki</title>
+<link rel="stylesheet" href="style.css">
+<script src="questions.js"></script>
+<style>
+.option {
+  display: block;
+  padding: 10px;
+  margin: 6px 0;
+  border-radius: 6px;
+  border: 1px solid #444;
+  cursor: pointer;
+}
+.option.correct {
+  background: #1e7e34;
+  color: #fff;
+}
+.option.wrong {
+  background: #b02a37;
+  color: #fff;
+}
+.option input {
+  display: none;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h2 id="counter"></h2>
+  <div id="quiz"></div>
+
+  <button class="btn" id="nextBtn" disabled>Dalej</button>
+  <button class="btn btn-danger" id="resetBtn">Reset</button>
+</div>
+
+<script>
+/* =========================
+   POMOCNICZE
+========================= */
+
+function shuffle(array) {
+  const arr = array.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function extractId(text) {
+  const m = text.match(/^(\d+)([A-Z])?/i);
+  return m ? m[1] + (m[2] || "") : "";
+}
+
+function cleanQuestion(text) {
+  return text.replace(/^(\d+)([A-Z])?[\.\s-]*/i, "");
+}
+
+/* =========================
+   WALIDACJA BAZY
+========================= */
+
+if (!Array.isArray(QUESTIONS) || QUESTIONS.length === 0) {
+  alert("Błąd: baza pytań nie została załadowana");
+  throw new Error("No questions");
+}
+
+console.log("Liczba pytań w bazie:", QUESTIONS.length);
+
+/* =========================
+   LOSOWANIE PYTAŃ
+========================= */
+
+const questions = shuffle(QUESTIONS); // BEZ LIMITU
+let index = 0;
+let score = 0;
+
+const quiz = document.getElementById("quiz");
+const counter = document.getElementById("counter");
+const nextBtn = document.getElementById("nextBtn");
+
+/* =========================
+   RENDER
+========================= */
+
+function renderQuestion() {
+  const q = questions[index];
+  if (!q) {
+    alert("Koniec testu");
+    return;
+  }
+
+  counter.textContent = `Pytanie ${index + 1} / ${questions.length}`;
+
+  const answers = shuffle(
+    q.answers.map((text, i) => ({
+      text,
+      index: i
+    }))
+  );
+
+  quiz.innerHTML = `
+    <h3>${extractId(q.question)}. ${cleanQuestion(q.question)}</h3>
+    ${answers.map(a => `
+      <div class="option" data-index="${a.index}">
+        ${a.text}
+      </div>
+    `).join("")}
+  `;
+
+  nextBtn.disabled = true;
+
+  document.querySelectorAll(".option").forEach(opt => {
+    opt.addEventListener("click", () => handleAnswer(opt, q.correct));
+  });
+}
+
+function handleAnswer(selected, correctIndex) {
+  const options = document.querySelectorAll(".option");
+
+  options.forEach(opt => {
+    opt.style.pointerEvents = "none";
+    const idx = parseInt(opt.dataset.index, 10);
+
+    if (idx === correctIndex) {
+      opt.classList.add("correct");
+    }
+  });
+
+  const selectedIndex = parseInt(selected.dataset.index, 10);
+  if (selectedIndex !== correctIndex) {
+    selected.classList.add("wrong");
+  } else {
+    score++;
+  }
+
+  nextBtn.disabled = false;
+}
+
+nextBtn.addEventListener("click", () => {
+  index++;
+  if (index >= questions.length) {
+    alert(`Koniec testu.\nWynik: ${score} / ${questions.length}`);
+  } else {
+    renderQuestion();
+  }
+});
+
+/* =========================
+   RESET
+========================= */
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (!confirm("Zresetować test?")) return;
+  localStorage.clear();
+  sessionStorage.clear();
+  window.location.href = window.location.pathname + "?r=" + Date.now();
+});
+
+/* =========================
+   START
+========================= */
+
+renderQuestion();
+</script>
+
+</body>
+</html>

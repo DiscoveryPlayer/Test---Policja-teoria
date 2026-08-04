@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Wybór zakresu pytań</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 20px;
+  margin-top: 40px;
+}
+
+.range-btn {
+  padding: 20px;
+  font-size: 18px;
+  border-radius: 10px;
+  background: #1f1f1f;
+  color: #fff;
+  border: 1px solid #444;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.range-btn:hover {
+  background: #2a2a2a;
+  transform: scale(1.03);
+}
+
+.range-btn small {
+  display: block;
+  margin-top: 6px;
+  color: #aaa;
+  font-size: 14px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Egzamin – wybór zakresu</h1>
+  <p>Wybierz zakres pytań, z którego chcesz rozpocząć egzamin (40 losowych pytań).</p>
+
+  <div class="grid">
+    <button class="range-btn" onclick="startExam(1)">
+      1 – 100
+      <small>z podpytaniami A, B, C…</small>
+    </button>
+
+    <button class="range-btn" onclick="startExam(2)">
+      101 – 200
+    </button>
+
+    <button class="range-btn" onclick="startExam(3)">
+      201 – 300
+    </button>
+
+    <button class="range-btn" onclick="startExam(4)">
+      301 – 400
+    </button>
+
+    <button class="range-btn" onclick="startExam(5)">
+      401 – 500
+    </button>
+
+    <button class="range-btn" onclick="startExam(6)">
+      501 – 600
+    </button>
+
+    <button class="range-btn" onclick="startExam(7)">
+      601 – 700
+    </button>
+
+    <button class="range-btn" onclick="startExam(8)">
+      701 – 800
+    </button>
+
+    <button class="range-btn" onclick="startExam(9)">
+      801 – 863
+      <small>zakres końcowy</small>
+    </button>
+  </div>
+
+  <div style="margin-top:40px">
+    <a href="index.html" class="btn">Strona główna</a>
+  </div>
+</div>
+
+<script>
+function startExam(rangeIndex) {
+  localStorage.setItem("set_range", rangeIndex);
+  window.location.href = "egzamin-set.html";
+}
+</script>
+
+</body>
+</html>

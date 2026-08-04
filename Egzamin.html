@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Egzamin – 40 pytań</title>
+<link rel="stylesheet" href="style.css">
+<script src="questions.js"></script>
+<style>
+.option {
+  display: block;
+  padding: 10px;
+  margin: 6px 0;
+  border-radius: 6px;
+  border: 1px solid #444;
+  cursor: pointer;
+}
+.option input {
+  margin-right: 8px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="topbar">
+    <span id="counter"></span>
+    <span id="timer"></span>
+  </div>
+
+  <div id="quiz"></div>
+
+  <button class="btn" id="nextBtn">Dalej</button>
+</div>
+
+<script>
+/* =========================
+   KONFIGURACJA EGZAMINU
+========================= */
+
+const QUESTION_COUNT = 40;
+const EXAM_TIME = 60 * 60; // 60 minut w sekundach
+
+/* =========================
+   POMOCNICZE
+========================= */
+
+function shuffle(array) {
+  const arr = array.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function extractId(text) {
+  const m = text.match(/^(\d+)([A-Z])?/i);
+  return m ? m[1] + (m[2] || "") : "";
+}
+
+function cleanQuestion(text) {
+  return text.replace(/^(\d+)([A-Z])?[\.\s-]*/i, "");
+}
+
+/* =========================
+   WALIDACJA BAZY
+========================= */
+
+if (!Array.isArray(QUESTIONS) || QUESTIONS.length < QUESTION_COUNT) {
+  alert("Błąd: za mało pytań w bazie.");
+  throw new Error("Invalid question base");
+}
+
+/* =========================
+   LOSOWANIE PYTAŃ
+========================= */
+
+const selectedQuestions = shuffle(QUESTIONS).slice(0, QUESTION_COUNT);
+
+let index = 0;
+let userAnswers = new Array(QUESTION_COUNT).fill(null);
+
+/* =========================
+   ELEMENTY DOM
+========================= */
+
+const quiz = document.getElementById("quiz");
+const counter = document.getElementById("counter");
+const timerEl = document.getElementById("timer");
+const nextBtn = document.getElementById("nextBtn");
+
+/* =========================
+   TIMER
+========================= */
+
+let timeLeft = EXAM_TIME;
+
+const timerInterval = setInterval(() => {
+  timeLeft--;
+
+  const min = Math.floor(timeLeft / 60);
+  const sec = timeLeft % 60;
+
+  timerEl.textContent = `Czas: ${min}:${sec.toString().padStart(2, "0")}`;
+
+  if (timeLeft <= 0) {
+    clearInterval(timerInterval);
+    finishExam();
+  }
+}, 1000);
+
+/* =========================
+   RENDER PYTANIA
+========================= */
+
+function renderQuestion() {
+  const q = selectedQuestions[index];
+  counter.textContent = `Pytanie ${index + 1} / ${QUESTION_COUNT}`;
+
+  const answers = shuffle(
+    q.answers.map((text, i) => ({
+      text,
+      index: i
+    }))
+  );
+
+  quiz.innerHTML = `
+    <h3>${extractId(q.question)}. ${cleanQuestion(q.question)}</h3>
+    ${answers.map(a => `
+      <label class="option">
+        <input type="radio" name="answer" value="${a.index}">
+        ${a.text}
+      </label>
+    `).join("")}
+  `;
+
+  // przywrócenie zaznaczenia (jeśli cofnięcie)
+  if (userAnswers[index] !== null) {
+    const checked = document.querySelector(
+      `input[value="${userAnswers[index]}"]`
+    );
+    if (checked) checked.checked = true;
+  }
+}
+
+/* =========================
+   NAWIGACJA
+========================= */
+
+nextBtn.addEventListener("click", () => {
+  const selected = document.querySelector('input[name="answer"]:checked');
+  if (selected) {
+    userAnswers[index] = parseInt(selected.value, 10);
+  }
+
+  index++;
+
+  if (index >= QUESTION_COUNT) {
+    finishExam();
+  } else {
+    renderQuestion();
+  }
+});
+
+/* =========================
+   ZAKOŃCZENIE EGZAMINU
+========================= */
+
+function finishExam() {
+  clearInterval(timerInterval);
+
+  let score = 0;
+
+  const results = selectedQuestions.map((q, i) => {
+    if (userAnswers[i] === q.correct) score++;
+    return {
+      question: cleanQuestion(q.question),
+      answers: q.answers,
+      correct: q.correct,
+      selected: userAnswers[i]
+    };
+  });
+
+  localStorage.setItem("exam_results", JSON.stringify({
+    score,
+    total: QUESTION_COUNT,
+    time: EXAM_TIME - timeLeft,
+    results
+  }));
+
+  window.location.href = "Egzamin-wynik.html";
+}
+
+/* =========================
+   START
+========================= */
+
+renderQuestion();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Test – zakres 100 pytań</title>
+<link rel="stylesheet" href="style.css">
+<script src="questions.js"></script>
+<style>
+.option {
+  display: block;
+  padding: 10px;
+  margin: 6px 0;
+  border-radius: 6px;
+  border: 1px solid #444;
+  cursor: pointer;
+}
+.option input {
+  margin-right: 8px;
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    Zakres: <span id="range"></span> |
+    Pytanie <span id="counter">0</span>/<span id="total">0</span>
+  </div>
+  <div class="container" style="margin-bottom:15px">
+  <input
+    type="number"
+    id="jumpInput"
+    min="1"
+    placeholder="Nr pytania"
+    style="width:120px"
+  >
+  <button class="btn" id="jumpBtn">Przejdź</button>
+</div>
+</div>
+
+<div class="container" id="quiz"></div>
+
+<div class="container">
+  <button class="btn" id="nextBtn" disabled>Dalej</button>
+</div>
+<div class="container">
+  <button class="btn btn-danger" id="resetBtn">
+    Wyczyść dane i przeładuj
+  </button>
+</div>
+<div class="container">
+  <h1>Test</h1>
+  <p>Testy po 100 pytań </p>
+
+  <a href="Index.html" class="btn">Testy</a>
+</div>
+
+<script>
+/* =====================
+   FUNKCJE POMOCNICZE
+===================== */
+if (new URLSearchParams(window.location.search).has("reset")) {
+  localStorage.clear();
+  sessionStorage.clear();
+}
+
+const currentSet = localStorage.getItem("set_number");
+const lastSet = localStorage.getItem("last_loaded_set");
+
+if (currentSet !== lastSet) {
+  localStorage.removeItem("exam_results");
+  localStorage.setItem("last_loaded_set", currentSet);
+}
+
+function extractId(text) {
+  const match = text.match(/^(\d+)([A-Z])?/i);
+  return match
+    ? match[1] + (match[2] ? match[2].toUpperCase() : "")
+    : null;
+}
+
+function extractNumber(text) {
+  const match = text.match(/^(\d+)/);
+  return match ? parseInt(match[1], 10) : null;
+}
+
+function cleanQuestion(text) {
+  return text.replace(/^(\d+)([A-Z])?[\.\s-]*/i, "");
+}
+
+function shuffle(array) {
+  return array
+    .map(a => ({ sort: Math.random(), value: a }))
+    .sort((a, b) => a.sort - b.sort)
+    .map(a => a.value);
+}
+
+/* =====================
+   WALIDACJA
+===================== */
+
+if (typeof QUESTIONS === "undefined") {
+  document.getElementById("quiz").innerHTML =
+    "<p style='color:red'>Błąd: baza pytań nie została załadowana.</p>";
+  throw new Error("QUESTIONS not loaded");
+}
+
+const setNumber = parseInt(localStorage.getItem("set_number"), 10);
+if (!setNumber) {
+  document.getElementById("quiz").innerHTML =
+    "<p style='color:red'>Nie wybrano zakresu pytań.</p>";
+  throw new Error("No set selected");
+}
+
+/* =====================
+   WYBÓR SETKI
+===================== */
+
+const start = (setNumber - 1) * 100 + 1;
+const end = setNumber * 100;
+
+const questions = QUESTIONS
+  .filter(q => {
+    const num = extractNumber(q.question);
+    return num !== null && num >= start && num <= end;
+  })
+.sort((a, b) => {
+  const numA = extractNumber(a.question);
+  const numB = extractNumber(b.question);
+  if (numA !== numB) return numA - numB;
+
+  const idA = extractId(a.question);
+  const idB = extractId(b.question);
+  return idA.localeCompare(idB);
+});
+
+if (questions.length === 0) {
+  document.getElementById("quiz").innerHTML =
+    "<p style='color:red'>Brak pytań w tym zakresie.</p>";
+  throw new Error("No questions");
+}
+
+/* =====================
+   SKOK
+===================== */
+
+document.getElementById("jumpBtn").addEventListener("click", () => {
+  const val = parseInt(document.getElementById("jumpInput").value, 10);
+
+  if (isNaN(val) || val < 1 || val > questions.length) {
+    alert(`Podaj numer od 1 do ${questions.length}`);
+    return;
+  }
+
+  index = val - 1;
+  renderQuestion();
+});
+document.getElementById("jumpInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    document.getElementById("jumpBtn").click();
+  }
+});
+
+/* =====================
+   LOGIKA TESTU
+===================== */
+
+let index = 0;
+let userAnswers = [];
+
+const quiz = document.getElementById("quiz");
+const counter = document.getElementById("counter");
+const total = document.getElementById("total");
+const nextBtn = document.getElementById("nextBtn");
+const rangeLabel = document.getElementById("range");
+
+total.textContent = questions.length;
+rangeLabel.textContent = `${start}–${end}`;
+
+function renderQuestion() {
+  const q = questions[index];
+  const id = extractId(q.question);
+  counter.textContent = index + 1;
+  nextBtn.disabled = true;
+
+  // losowanie odpowiedzi (z zachowaniem indeksu poprawnej)
+  const shuffled = shuffle(
+    q.answers.map((text, i) => ({
+      text,
+      originalIndex: i
+    }))
+  );
+
+  quiz.innerHTML = `
+    <div class="question">
+      <h3>${id}. ${cleanQuestion(q.question)}</h3>
+      ${shuffled.map((a, i) => `
+        <label class="option" data-index="${a.originalIndex}">
+          <input type="radio" name="answer">
+          ${a.text}
+        </label>
+      `).join("")}
+    </div>
+  `;
+
+  document.querySelectorAll(".option").forEach(option => {
+    option.addEventListener("click", () => handleAnswer(option, q.correct));
+  });
+}
+
+function handleAnswer(selectedOption, correctIndex) {
+  const options = document.querySelectorAll(".option");
+
+  options.forEach(o => {
+    o.style.pointerEvents = "none";
+    const idx = parseInt(o.dataset.index, 10);
+
+    if (idx === correctIndex) {
+      o.style.background = "#1e7e34";
+      o.style.color = "#fff";
+    }
+  });
+
+  const selectedIndex = parseInt(selectedOption.dataset.index, 10);
+  userAnswers[index] = selectedIndex;
+
+  if (selectedIndex !== correctIndex) {
+    selectedOption.style.background = "#b02a37";
+    selectedOption.style.color = "#fff";
+  }
+
+  nextBtn.disabled = false;
+}
+
+nextBtn.addEventListener("click", () => {
+  index++;
+  if (index >= questions.length) {
+    saveResults();
+  } else {
+    renderQuestion();
+  }
+});
+
+function saveResults() {
+  let score = 0;
+
+  const results = questions.map((q, i) => {
+    if (userAnswers[i] === q.correct) score++;
+    return {
+      question: cleanQuestion(q.question),
+      answers: q.answers,
+      correct: q.correct,
+      selected: userAnswers[i]
+    };
+  });
+
+  localStorage.setItem("exam_results", JSON.stringify({
+    score,
+    total: questions.length,
+    range: `${start}-${end}`,
+    results
+  }));
+
+  window.location.href = "results.html";
+}
+
+/* =====================
+   PRZEŁADOWANIE
+===================== */
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (!confirm("Czy na pewno chcesz wyczyścić dane i przeładować stronę?")) return;
+
+  // 1. Wyczyść wszystko
+  localStorage.clear();
+  sessionStorage.clear();
+
+  // 2. Usuń cache BFCache (Firefox)
+  window.onbeforeunload = null;
+
+  // 3. Twarda nawigacja (nowa instancja strony)
+  window.location.href = window.location.pathname + "?reset=" + Date.now();
+});
+
+/* =====================
+   START
+===================== */
+
+renderQuestion();
+</script>
+
+</body>
+</html>

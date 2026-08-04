@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Egzamin – zakres setki</title>
+<link rel="stylesheet" href="style.css">
+<script src="questions.js"></script>
+</head>
+<body>
+
+<div class="container">
+  <div class="topbar">
+    <span id="rangeLabel"></span>
+    <span id="counter"></span>
+    <span id="timer"></span>
+  </div>
+
+  <div id="quiz"></div>
+  <button class="btn" id="nextBtn">Dalej</button>
+</div>
+
+<script>
+/* =========================
+   KONFIGURACJA
+========================= */
+
+const QUESTION_LIMIT = 40;
+const EXAM_TIME = 60 * 60; // 60 min
+
+/* =========================
+   POMOCNICZE
+========================= */
+
+function shuffle(array) {
+  const arr = array.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function extractNumber(text) {
+  const m = text.match(/^(\d+)/);
+  return m ? parseInt(m[1], 10) : null;
+}
+
+function extractId(text) {
+  const m = text.match(/^(\d+)([A-Z])?/i);
+  return m ? m[1] + (m[2] || "") : "";
+}
+
+function cleanQuestion(text) {
+  return text.replace(/^(\d+)([A-Z])?[\.\s-]*/i, "");
+}
+
+/* =========================
+   ODCZYT ZAKRESU
+========================= */
+
+const rangeIndex = parseInt(localStorage.getItem("set_range"), 10);
+
+if (!rangeIndex || rangeIndex < 1) {
+  alert("Nie wybrano zakresu pytań.");
+  throw new Error("No range selected");
+}
+
+const rangeStart = (rangeIndex - 1) * 100 + 1;
+const rangeEnd = rangeIndex === 9 ? 863 : rangeIndex * 100;
+
+document.getElementById("rangeLabel").textContent =
+  `Zakres: ${rangeStart}–${rangeEnd}`;
+
+/* =========================
+   FILTROWANIE PYTAŃ
+========================= */
+
+const rangeQuestions = QUESTIONS.filter(q => {
+  const num = extractNumber(q.question);
+  return num !== null && num >= rangeStart && num <= rangeEnd;
+});
+
+if (rangeQuestions.length === 0) {
+  alert("Brak pytań w tym zakresie.");
+  throw new Error("No questions in range");
+}
+
+/* =========================
+   LOSOWANIE
+========================= */
+
+const selectedQuestions =
+  rangeQuestions.length > QUESTION_LIMIT
+    ? shuffle(rangeQuestions).slice(0, QUESTION_LIMIT)
+    : shuffle(rangeQuestions);
+
+/* =========================
+   EGZAMIN
+========================= */
+
+let index = 0;
+let userAnswers = new Array(selectedQuestions.length).fill(null);
+let timeLeft = EXAM_TIME;
+
+const quiz = document.getElementById("quiz");
+const counter = document.getElementById("counter");
+const timerEl = document.getElementById("timer");
+const nextBtn = document.getElementById("nextBtn");
+
+/* =========================
+   TIMER
+========================= */
+
+const timerInterval = setInterval(() => {
+  timeLeft--;
+
+  const min = Math.floor(timeLeft / 60);
+  const sec = timeLeft % 60;
+
+  timerEl.textContent =
+    `Czas: ${min}:${sec.toString().padStart(2, "0")}`;
+
+  if (timeLeft <= 0) {
+    clearInterval(timerInterval);
+    finishExam();
+  }
+}, 1000);
+
+/* =========================
+   RENDER
+========================= */
+
+function renderQuestion() {
+  const q = selectedQuestions[index];
+  counter.textContent =
+    `Pytanie ${index + 1} / ${selectedQuestions.length}`;
+
+  const answers = shuffle(
+    q.answers.map((text, i) => ({
+      text,
+      index: i
+    }))
+  );
+
+  quiz.innerHTML = `
+    <h3>${extractId(q.question)}. ${cleanQuestion(q.question)}</h3>
+${answers.map((a, i) => `
+  <label class="answer-box">
+    <input type="radio" name="answer" value="${a.index}">
+    <span class="letter">${String.fromCharCode(65 + i)}</span>
+    <span class="text">${a.text}</span>
+  </label>
+`).join("")}
+  `;
+
+  if (userAnswers[index] !== null) {
+    const checked = document.querySelector(
+      `input[value="${userAnswers[index]}"]`
+    );
+    if (checked) checked.checked = true;
+  }
+}
+
+/* =========================
+   NAWIGACJA
+========================= */
+
+nextBtn.addEventListener("click", () => {
+  const selected = document.querySelector('input[name="answer"]:checked');
+  if (selected) {
+    userAnswers[index] = parseInt(selected.value, 10);
+  }
+
+  index++;
+
+  if (index >= selectedQuestions.length) {
+    finishExam();
+  } else {
+    renderQuestion();
+  }
+});
+
+/* =========================
+   ZAKOŃCZENIE
+========================= */
+
+function finishExam() {
+  clearInterval(timerInterval);
+
+  let score = 0;
+
+  const results = selectedQuestions.map((q, i) => {
+    if (userAnswers[i] === q.correct) score++;
+    return {
+      question: cleanQuestion(q.question),
+      answers: q.answers,
+      correct: q.correct,
+      selected: userAnswers[i]
+    };
+  });
+
+  localStorage.setItem("exam_results", JSON.stringify({
+    score,
+    total: selectedQuestions.length,
+    range: `${rangeStart}-${rangeEnd}`,
+    time: EXAM_TIME - timeLeft,
+    results
+  }));
+
+  window.location.href = "egzamin-wynik.html";
+}
+
+/* =========================
+   START
+========================= */
+
+renderQuestion();
+</script>
+
+</body>
+</html>

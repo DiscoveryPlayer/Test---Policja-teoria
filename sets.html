@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Testy – podział na setki</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="container">
+  <h1>Testy według zakresów</h1>
+  <p>Każdy test zawiera 100 pytań, wyświetlanych po kolei.</p>
+
+  <div class="grid">
+    <button class="btn" onclick="startSet(1)">Pytania 1–100</button>
+    <button class="btn" onclick="startSet(2)">Pytania 101–200</button>
+    <button class="btn" onclick="startSet(3)">Pytania 201–300</button>
+    <button class="btn" onclick="startSet(4)">Pytania 301–400</button>
+    <button class="btn" onclick="startSet(5)">Pytania 401–500</button>
+    <button class="btn" onclick="startSet(6)">Pytania 501–600</button>
+    <button class="btn" onclick="startSet(7)">Pytania 601-700</button>
+    <button class="btn" onclick="startSet(8)">Pytania 701-800</button>
+    <button class="btn" onclick="startSet(9)">Pytania 801-900</button>
+    <button class="btn" onclick="startSet(10)">Pytania 901-950</button>
+  </div>
+
+  <a href="index.html" class="btn">Strona główna</a>
+</div>
+
+<script>
+function startSet(setNumber){
+  localStorage.setItem("test_mode", "set");
+  localStorage.setItem("set_number", setNumber);
+  window.location.href = "test-set.html";
+}
+</script>
+
+</body>
+</html>
